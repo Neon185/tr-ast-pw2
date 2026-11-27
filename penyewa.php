@@ -1,22 +1,25 @@
 <?php
 require_once 'config.php';
-include 'includes/header.php';
 
 $action = $_GET['action'] ?? 'list';
-$id = $_GET['id'] ?? 0;
+$id = (int)($_GET['id'] ?? 0);
 
-// Proses form
+// Proses form sebelum output HTML
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $act = $_POST['action'] ?? '';
     
     if ($act == 'tambah') {
-        $nama = $conn->real_escape_string($_POST['nama']);
-        $no_ktp = $conn->real_escape_string($_POST['no_ktp']);
-        $no_hp = $conn->real_escape_string($_POST['no_hp']);
-        $alamat_asal = $conn->real_escape_string($_POST['alamat_asal']);
-        $kamar_id = (int)$_POST['kamar_id'];
-        $tanggal_masuk = $conn->real_escape_string($_POST['tanggal_masuk']);
-        $tanggal_jatuh_tempo = (int)$_POST['tanggal_jatuh_tempo'];
+        $nama = $conn->real_escape_string(trim($_POST['nama'] ?? ''));
+        $no_ktp = $conn->real_escape_string(trim($_POST['no_ktp'] ?? ''));
+        $no_hp = $conn->real_escape_string(trim($_POST['no_hp'] ?? ''));
+        $alamat_asal = $conn->real_escape_string(trim($_POST['alamat_asal'] ?? ''));
+        $kamar_id = (int)($_POST['kamar_id'] ?? 0);
+        $tanggal_masuk = $conn->real_escape_string($_POST['tanggal_masuk'] ?? date('Y-m-d'));
+        $tanggal_jatuh_tempo = max(1, min(31, (int)($_POST['tanggal_jatuh_tempo'] ?? 1)));
+        
+        if ($kamar_id <= 0 || empty($nama)) {
+            alert_redirect('Nama penyewa dan kamar wajib diisi!', 'penyewa.php?action=tambah');
+        }
         
         $conn->query("INSERT INTO penyewa (kamar_id, nama, no_ktp, no_hp, alamat_asal, tanggal_masuk, tanggal_jatuh_tempo) 
                        VALUES ($kamar_id, '$nama', '$no_ktp', '$no_hp', '$alamat_asal', '$tanggal_masuk', $tanggal_jatuh_tempo)");
@@ -28,18 +31,22 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
     
     if ($act == 'edit') {
-        $pid = (int)$_POST['id'];
-        $nama = $conn->real_escape_string($_POST['nama']);
-        $no_ktp = $conn->real_escape_string($_POST['no_ktp']);
-        $no_hp = $conn->real_escape_string($_POST['no_hp']);
-        $alamat_asal = $conn->real_escape_string($_POST['alamat_asal']);
-        $kamar_id_baru = (int)$_POST['kamar_id'];
-        $tanggal_masuk = $conn->real_escape_string($_POST['tanggal_masuk']);
-        $tanggal_jatuh_tempo = (int)$_POST['tanggal_jatuh_tempo'];
+        $pid = (int)($_POST['id'] ?? 0);
+        $nama = $conn->real_escape_string(trim($_POST['nama'] ?? ''));
+        $no_ktp = $conn->real_escape_string(trim($_POST['no_ktp'] ?? ''));
+        $no_hp = $conn->real_escape_string(trim($_POST['no_hp'] ?? ''));
+        $alamat_asal = $conn->real_escape_string(trim($_POST['alamat_asal'] ?? ''));
+        $kamar_id_baru = (int)($_POST['kamar_id'] ?? 0);
+        $tanggal_masuk = $conn->real_escape_string($_POST['tanggal_masuk'] ?? date('Y-m-d'));
+        $tanggal_jatuh_tempo = max(1, min(31, (int)($_POST['tanggal_jatuh_tempo'] ?? 1)));
+        
+        if ($pid <= 0 || $kamar_id_baru <= 0 || empty($nama)) {
+            alert_redirect('Data tidak valid!', 'penyewa.php');
+        }
         
         // Ambil kamar lama
         $old = $conn->query("SELECT kamar_id FROM penyewa WHERE id=$pid")->fetch_assoc();
-        $kamar_id_lama = $old['kamar_id'];
+        $kamar_id_lama = (int)($old['kamar_id'] ?? 0);
         
         $conn->query("UPDATE penyewa SET kamar_id=$kamar_id_baru, nama='$nama', no_ktp='$no_ktp', no_hp='$no_hp', 
                        alamat_asal='$alamat_asal', tanggal_masuk='$tanggal_masuk', tanggal_jatuh_tempo=$tanggal_jatuh_tempo 
@@ -47,7 +54,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         
         // Update status kamar jika pindah kamar
         if ($kamar_id_lama != $kamar_id_baru) {
-            $conn->query("UPDATE kamar SET status='tersedia' WHERE id=$kamar_id_lama");
+            if ($kamar_id_lama > 0) {
+                $conn->query("UPDATE kamar SET status='tersedia' WHERE id=$kamar_id_lama");
+            }
             $conn->query("UPDATE kamar SET status='terisi' WHERE id=$kamar_id_baru");
         }
         
@@ -55,16 +64,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
     
     if ($act == 'hapus') {
-        $pid = (int)$_POST['id'];
+        $pid = (int)($_POST['id'] ?? 0);
         $old = $conn->query("SELECT kamar_id FROM penyewa WHERE id=$pid")->fetch_assoc();
         
         // Set penyewa tidak aktif dan bebaskan kamar
         $conn->query("UPDATE penyewa SET status_aktif=0, kamar_id=NULL WHERE id=$pid");
-        if ($old['kamar_id']) {
+        if (!empty($old['kamar_id'])) {
             $conn->query("UPDATE kamar SET status='tersedia' WHERE id={$old['kamar_id']}");
         }
         
-        alert_redirect('Penyewa berhasil dihapus (checkout)!', 'penyewa.php');
+        alert_redirect('Penyewa berhasil checkout! Kamar telah tersedia kembali.', 'penyewa.php');
     }
 }
 
@@ -81,6 +90,8 @@ $lokasi_arr = [];
 while ($l = $lokasi_list->fetch_assoc()) {
     $lokasi_arr[] = $l;
 }
+
+include 'includes/header.php';
 ?>
 
 <div class="container">
@@ -91,7 +102,10 @@ while ($l = $lokasi_list->fetch_assoc()) {
         <a href="penyewa.php?action=tambah" class="btn btn-primary">+ Tambah Penyewa</a>
     </div>
 
-    <?php foreach ($lokasi_arr as $lok): ?>
+    <?php 
+    $total_lok = count($lokasi_arr);
+    foreach ($lokasi_arr as $idx => $lok): 
+    ?>
     <div class="lokasi-section">
         <div class="lokasi-header">
             <span>&#128205; <?= htmlspecialchars($lok['nama']) ?></span>
@@ -107,7 +121,7 @@ while ($l = $lokasi_list->fetch_assoc()) {
                 ORDER BY k.nomor_kamar
             ");
             ?>
-            <?php if ($penyewa_list->num_rows > 0): ?>
+            <?php if ($penyewa_list && $penyewa_list->num_rows > 0): ?>
             <div class="table-responsive">
                 <table>
                     <thead>
@@ -126,10 +140,10 @@ while ($l = $lokasi_list->fetch_assoc()) {
                         <tr>
                             <td><strong><?= htmlspecialchars($py['nama']) ?></strong></td>
                             <td><?= htmlspecialchars($py['nomor_kamar']) ?></td>
-                            <td><?= htmlspecialchars($py['no_ktp']) ?></td>
-                            <td><?= htmlspecialchars($py['no_hp']) ?></td>
+                            <td><?= htmlspecialchars($py['no_ktp'] ?: '-') ?></td>
+                            <td><?= htmlspecialchars($py['no_hp'] ?: '-') ?></td>
                             <td><?= date('d/m/Y', strtotime($py['tanggal_masuk'])) ?></td>
-                            <td>Tanggal <?= $py['tanggal_jatuh_tempo'] ?></td>
+                            <td>Tanggal <?= (int)$py['tanggal_jatuh_tempo'] ?></td>
                             <td class="actions">
                                 <a href="penyewa.php?action=edit&id=<?= $py['id'] ?>" class="btn btn-sm btn-warning">Edit</a>
                                 <form method="POST" style="display:inline" onsubmit="return confirm('Yakin checkout penyewa ini? Kamar akan menjadi tersedia.')">
@@ -145,12 +159,14 @@ while ($l = $lokasi_list->fetch_assoc()) {
             </div>
             <?php else: ?>
             <div class="empty-state">
-                <p>Belum ada penyewa di lokasi ini</p>
+                <p>Belum ada penyewa aktif di lokasi ini</p>
             </div>
             <?php endif; ?>
         </div>
     </div>
-    <hr class="lokasi-divider">
+    <?php if ($idx < $total_lok - 1): ?>
+        <hr class="lokasi-divider">
+    <?php endif; ?>
     <?php endforeach; ?>
 
     <?php elseif ($action == 'tambah'): ?>
@@ -159,14 +175,14 @@ while ($l = $lokasi_list->fetch_assoc()) {
         <h2>Tambah Penyewa Baru</h2>
         
         <?php if (count($kamar_arr) == 0): ?>
-        <div class="alert alert-warning">Semua kamar sudah terisi. Tidak bisa menambah penyewa baru.</div>
+        <div class="alert alert-warning">Semua kamar sudah terisi. Tambah kamar baru atau tunggu kamar kosong.</div>
         <a href="penyewa.php" class="btn btn-secondary">Kembali</a>
         <?php else: ?>
         <form method="POST">
             <input type="hidden" name="action" value="tambah">
             
             <div class="form-group">
-                <label>Nama Lengkap</label>
+                <label>Nama Lengkap <span style="color:#e74c3c">*</span></label>
                 <input type="text" name="nama" class="form-control" required placeholder="Nama lengkap penyewa">
             </div>
             
@@ -177,7 +193,7 @@ while ($l = $lokasi_list->fetch_assoc()) {
                 </div>
                 <div class="form-group">
                     <label>No. HP</label>
-                    <input type="text" name="no_hp" class="form-control" placeholder="Nomor HP aktif">
+                    <input type="text" name="no_hp" class="form-control" placeholder="Nomor HP aktif (cth: 08123...)">
                 </div>
             </div>
             
@@ -187,12 +203,12 @@ while ($l = $lokasi_list->fetch_assoc()) {
             </div>
             
             <div class="form-group">
-                <label>Pilih Kamar</label>
+                <label>Pilih Kamar <span style="color:#e74c3c">*</span></label>
                 <select name="kamar_id" class="form-control" required>
                     <option value="">-- Pilih Kamar Tersedia --</option>
                     <?php foreach ($kamar_arr as $km): ?>
                         <option value="<?= $km['id'] ?>">
-                            [<?= htmlspecialchars($km['lokasi_nama']) ?>] <?= htmlspecialchars($km['nomor_kamar']) ?> - <?= rupiah($km['harga']) ?>
+                            [<?= htmlspecialchars($km['lokasi_nama']) ?>] Kamar <?= htmlspecialchars($km['nomor_kamar']) ?> - <?= rupiah($km['harga']) ?>/bln
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -200,13 +216,13 @@ while ($l = $lokasi_list->fetch_assoc()) {
             
             <div class="form-row">
                 <div class="form-group">
-                    <label>Tanggal Masuk Kost</label>
+                    <label>Tanggal Masuk Kost <span style="color:#e74c3c">*</span></label>
                     <input type="date" name="tanggal_masuk" class="form-control" required value="<?= date('Y-m-d') ?>">
                 </div>
                 <div class="form-group">
-                    <label>Tanggal Jatuh Tempo Bayar (1-31)</label>
+                    <label>Tanggal Jatuh Tempo Bayar (1-31) <span style="color:#e74c3c">*</span></label>
                     <input type="number" name="tanggal_jatuh_tempo" class="form-control" required min="1" max="31" value="1" placeholder="Contoh: 5">
-                    <small style="color:#7f8c8d">Tanggal berapa setiap bulan harus bayar</small>
+                    <small style="color:#7f8c8d">Tanggal setiap bulan pembayaran sewa kos harus dibayar</small>
                 </div>
             </div>
             
@@ -222,11 +238,12 @@ while ($l = $lokasi_list->fetch_assoc()) {
         $data = $conn->query("SELECT p.*, k.lokasi_id FROM penyewa p LEFT JOIN kamar k ON k.id = p.kamar_id WHERE p.id=$id")->fetch_assoc();
         if (!$data) { alert_redirect('Penyewa tidak ditemukan!', 'penyewa.php'); }
         
+        $kamar_id_current = (int)($data['kamar_id'] ?? 0);
         // Untuk edit, tampilkan kamar saat ini + kamar tersedia
         $kamar_edit = $conn->query("
             SELECT k.*, l.nama as lokasi_nama FROM kamar k 
             JOIN lokasi l ON l.id = k.lokasi_id 
-            WHERE k.status='tersedia' OR k.id = {$data['kamar_id']}
+            WHERE k.status='tersedia' OR k.id = $kamar_id_current
             ORDER BY l.nama, k.nomor_kamar
         ");
     ?>
@@ -238,7 +255,7 @@ while ($l = $lokasi_list->fetch_assoc()) {
             <input type="hidden" name="id" value="<?= $data['id'] ?>">
             
             <div class="form-group">
-                <label>Nama Lengkap</label>
+                <label>Nama Lengkap <span style="color:#e74c3c">*</span></label>
                 <input type="text" name="nama" class="form-control" required value="<?= htmlspecialchars($data['nama']) ?>">
             </div>
             
@@ -259,25 +276,25 @@ while ($l = $lokasi_list->fetch_assoc()) {
             </div>
             
             <div class="form-group">
-                <label>Pilih Kamar</label>
+                <label>Pilih Kamar <span style="color:#e74c3c">*</span></label>
                 <select name="kamar_id" class="form-control" required>
                     <?php while ($km = $kamar_edit->fetch_assoc()): ?>
-                        <option value="<?= $km['id'] ?>" <?= $km['id'] == $data['kamar_id'] ? 'selected' : '' ?>>
-                            [<?= htmlspecialchars($km['lokasi_nama']) ?>] <?= htmlspecialchars($km['nomor_kamar']) ?> - <?= rupiah($km['harga']) ?>
-                            <?= $km['id'] == $data['kamar_id'] ? '(saat ini)' : '' ?>
+                        <option value="<?= $km['id'] ?>" <?= $km['id'] == $kamar_id_current ? 'selected' : '' ?>>
+                            [<?= htmlspecialchars($km['lokasi_nama']) ?>] Kamar <?= htmlspecialchars($km['nomor_kamar']) ?> - <?= rupiah($km['harga']) ?>/bln
+                            <?= $km['id'] == $kamar_id_current ? ' (Kamar saat ini)' : '' ?>
                         </option>
-                    <?php endforeach; ?>
+                    <?php endwhile; ?>
                 </select>
             </div>
             
             <div class="form-row">
                 <div class="form-group">
-                    <label>Tanggal Masuk Kost</label>
+                    <label>Tanggal Masuk Kost <span style="color:#e74c3c">*</span></label>
                     <input type="date" name="tanggal_masuk" class="form-control" required value="<?= $data['tanggal_masuk'] ?>">
                 </div>
                 <div class="form-group">
-                    <label>Tanggal Jatuh Tempo Bayar (1-31)</label>
-                    <input type="number" name="tanggal_jatuh_tempo" class="form-control" required min="1" max="31" value="<?= $data['tanggal_jatuh_tempo'] ?>">
+                    <label>Tanggal Jatuh Tempo Bayar (1-31) <span style="color:#e74c3c">*</span></label>
+                    <input type="number" name="tanggal_jatuh_tempo" class="form-control" required min="1" max="31" value="<?= (int)$data['tanggal_jatuh_tempo'] ?>">
                     <small style="color:#7f8c8d">Bisa diganti sesuai kesepakatan</small>
                 </div>
             </div>

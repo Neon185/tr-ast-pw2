@@ -26,6 +26,8 @@ function redirect($url) {
 
 // Helper: alert dan redirect
 function alert_redirect($msg, $url) {
-    echo "<script>alert('$msg'); window.location='$url';</script>";
+    $safe_msg = json_encode($msg);
+    $safe_url = json_encode($url);
+    echo "<script>alert($safe_msg); window.location=$safe_url;</script>";
     exit;
 }

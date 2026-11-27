@@ -1,42 +1,49 @@
 <?php
 require_once 'config.php';
-include 'includes/header.php';
 
 // Handle form actions
 $action = $_GET['action'] ?? 'list';
-$id = $_GET['id'] ?? 0;
+$id = (int)($_GET['id'] ?? 0);
 
-// Proses simpan/update/hapus
+// Proses simpan/update/hapus sebelum HTML
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $act = $_POST['action'] ?? '';
     
     if ($act == 'tambah') {
-        $lokasi_id = (int)$_POST['lokasi_id'];
-        $nomor = $conn->real_escape_string($_POST['nomor_kamar']);
-        $harga = (int)$_POST['harga'];
-        $fasilitas = $conn->real_escape_string($_POST['fasilitas']);
+        $lokasi_id = (int)($_POST['lokasi_id'] ?? 0);
+        $nomor = $conn->real_escape_string(trim($_POST['nomor_kamar'] ?? ''));
+        $harga = (int)($_POST['harga'] ?? 0);
+        $fasilitas = $conn->real_escape_string(trim($_POST['fasilitas'] ?? ''));
+        
+        if ($lokasi_id <= 0 || empty($nomor) || $harga <= 0) {
+            alert_redirect('Mohon isi semua data kamar dengan benar!', 'kamar.php?action=tambah');
+        }
         
         $conn->query("INSERT INTO kamar (lokasi_id, nomor_kamar, harga, fasilitas) VALUES ($lokasi_id, '$nomor', $harga, '$fasilitas')");
         alert_redirect('Kamar berhasil ditambahkan!', 'kamar.php');
     }
     
     if ($act == 'edit') {
-        $kid = (int)$_POST['id'];
-        $lokasi_id = (int)$_POST['lokasi_id'];
-        $nomor = $conn->real_escape_string($_POST['nomor_kamar']);
-        $harga = (int)$_POST['harga'];
-        $fasilitas = $conn->real_escape_string($_POST['fasilitas']);
+        $kid = (int)($_POST['id'] ?? 0);
+        $lokasi_id = (int)($_POST['lokasi_id'] ?? 0);
+        $nomor = $conn->real_escape_string(trim($_POST['nomor_kamar'] ?? ''));
+        $harga = (int)($_POST['harga'] ?? 0);
+        $fasilitas = $conn->real_escape_string(trim($_POST['fasilitas'] ?? ''));
+        
+        if ($kid <= 0 || $lokasi_id <= 0 || empty($nomor) || $harga <= 0) {
+            alert_redirect('Mohon isi semua data kamar dengan benar!', "kamar.php?action=edit&id=$kid");
+        }
         
         $conn->query("UPDATE kamar SET lokasi_id=$lokasi_id, nomor_kamar='$nomor', harga=$harga, fasilitas='$fasilitas' WHERE id=$kid");
         alert_redirect('Kamar berhasil diupdate!', 'kamar.php');
     }
     
     if ($act == 'hapus') {
-        $kid = (int)$_POST['id'];
+        $kid = (int)($_POST['id'] ?? 0);
         // Cek apakah kamar terisi
         $cek = $conn->query("SELECT status FROM kamar WHERE id=$kid")->fetch_assoc();
         if ($cek && $cek['status'] == 'terisi') {
-            alert_redirect('Kamar tidak bisa dihapus karena masih terisi!', 'kamar.php');
+            alert_redirect('Kamar tidak bisa dihapus karena masih terisi oleh penyewa aktif!', 'kamar.php');
         } else {
             $conn->query("DELETE FROM kamar WHERE id=$kid");
             alert_redirect('Kamar berhasil dihapus!', 'kamar.php');
@@ -50,6 +57,8 @@ $lokasi_arr = [];
 while ($l = $lokasi_list->fetch_assoc()) {
     $lokasi_arr[] = $l;
 }
+
+include 'includes/header.php';
 ?>
 
 <div class="container">
@@ -60,7 +69,10 @@ while ($l = $lokasi_list->fetch_assoc()) {
         <a href="kamar.php?action=tambah" class="btn btn-primary">+ Tambah Kamar</a>
     </div>
 
-    <?php foreach ($lokasi_arr as $lok): ?>
+    <?php 
+    $total_lok = count($lokasi_arr);
+    foreach ($lokasi_arr as $idx => $lok): 
+    ?>
     <div class="lokasi-section">
         <div class="lokasi-header">
             <span>&#128205; <?= htmlspecialchars($lok['nama']) ?></span>
@@ -76,7 +88,7 @@ while ($l = $lokasi_list->fetch_assoc()) {
                 ORDER BY k.nomor_kamar
             ");
             ?>
-            <?php if ($kamar_list->num_rows > 0): ?>
+            <?php if ($kamar_list && $kamar_list->num_rows > 0): ?>
             <div class="table-responsive">
                 <table>
                     <thead>
@@ -94,7 +106,7 @@ while ($l = $lokasi_list->fetch_assoc()) {
                         <tr>
                             <td><strong><?= htmlspecialchars($km['nomor_kamar']) ?></strong></td>
                             <td><?= rupiah($km['harga']) ?></td>
-                            <td><?= htmlspecialchars($km['fasilitas']) ?></td>
+                            <td><?= htmlspecialchars($km['fasilitas'] ?: '-') ?></td>
                             <td>
                                 <?php if ($km['status'] == 'tersedia'): ?>
                                     <span class="badge badge-green">Tersedia</span>
@@ -124,7 +136,9 @@ while ($l = $lokasi_list->fetch_assoc()) {
         </div>
     </div>
 
-    <hr class="lokasi-divider">
+    <?php if ($idx < $total_lok - 1): ?>
+        <hr class="lokasi-divider">
+    <?php endif; ?>
     <?php endforeach; ?>
 
     <?php elseif ($action == 'tambah'): ?>
@@ -135,7 +149,7 @@ while ($l = $lokasi_list->fetch_assoc()) {
             <input type="hidden" name="action" value="tambah">
             
             <div class="form-group">
-                <label>Lokasi Kos</label>
+                <label>Lokasi Kos <span style="color:#e74c3c">*</span></label>
                 <select name="lokasi_id" class="form-control" required>
                     <option value="">-- Pilih Lokasi --</option>
                     <?php foreach ($lokasi_arr as $l): ?>
@@ -146,17 +160,17 @@ while ($l = $lokasi_list->fetch_assoc()) {
             
             <div class="form-row">
                 <div class="form-group">
-                    <label>Nomor Kamar</label>
+                    <label>Nomor Kamar <span style="color:#e74c3c">*</span></label>
                     <input type="text" name="nomor_kamar" class="form-control" required placeholder="Contoh: A1">
                 </div>
                 <div class="form-group">
-                    <label>Harga per Bulan (Rp)</label>
-                    <input type="number" name="harga" class="form-control" required placeholder="Contoh: 800000">
+                    <label>Harga per Bulan (Rp) <span style="color:#e74c3c">*</span></label>
+                    <input type="number" name="harga" class="form-control" required placeholder="Contoh: 800000" min="0">
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Fasilitas</label>
+                <label>Fasilitas (Textfield)</label>
                 <textarea name="fasilitas" class="form-control" placeholder="Contoh: Kasur, Lemari, Meja, AC, Kamar Mandi Dalam"></textarea>
             </div>
             
@@ -179,7 +193,7 @@ while ($l = $lokasi_list->fetch_assoc()) {
             <input type="hidden" name="id" value="<?= $data['id'] ?>">
             
             <div class="form-group">
-                <label>Lokasi Kos</label>
+                <label>Lokasi Kos <span style="color:#e74c3c">*</span></label>
                 <select name="lokasi_id" class="form-control" required>
                     <?php foreach ($lokasi_arr as $l): ?>
                         <option value="<?= $l['id'] ?>" <?= $l['id'] == $data['lokasi_id'] ? 'selected' : '' ?>>
@@ -191,17 +205,17 @@ while ($l = $lokasi_list->fetch_assoc()) {
             
             <div class="form-row">
                 <div class="form-group">
-                    <label>Nomor Kamar</label>
+                    <label>Nomor Kamar <span style="color:#e74c3c">*</span></label>
                     <input type="text" name="nomor_kamar" class="form-control" required value="<?= htmlspecialchars($data['nomor_kamar']) ?>">
                 </div>
                 <div class="form-group">
-                    <label>Harga per Bulan (Rp)</label>
-                    <input type="number" name="harga" class="form-control" required value="<?= $data['harga'] ?>">
+                    <label>Harga per Bulan (Rp) <span style="color:#e74c3c">*</span></label>
+                    <input type="number" name="harga" class="form-control" required value="<?= (int)$data['harga'] ?>" min="0">
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Fasilitas</label>
+                <label>Fasilitas (Textfield)</label>
                 <textarea name="fasilitas" class="form-control"><?= htmlspecialchars($data['fasilitas']) ?></textarea>
             </div>
             

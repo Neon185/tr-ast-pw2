@@ -1,30 +1,33 @@
 <?php
 require_once 'config.php';
-include 'includes/header.php';
 
 $action = $_GET['action'] ?? 'list';
-$id = $_GET['id'] ?? 0;
+$id = (int)($_GET['id'] ?? 0);
 
 // Filter
-$filter_lokasi = $_GET['lokasi'] ?? '';
-$filter_bulan = $_GET['bulan'] ?? date('Y-m');
+$filter_lokasi = (int)($_GET['lokasi'] ?? 0);
+$filter_bulan = !empty($_GET['bulan']) ? $_GET['bulan'] : date('Y-m');
 $filter_status = $_GET['status'] ?? '';
 
-// Proses form
+// Proses form sebelum output HTML
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $act = $_POST['action'] ?? '';
     
     if ($act == 'tambah') {
-        $penyewa_id = (int)$_POST['penyewa_id'];
-        $jumlah = (int)$_POST['jumlah'];
-        $periode = $conn->real_escape_string($_POST['periode']);
-        $tanggal_bayar = $conn->real_escape_string($_POST['tanggal_bayar']);
-        $keterangan = $conn->real_escape_string($_POST['keterangan']);
+        $penyewa_id = (int)($_POST['penyewa_id'] ?? 0);
+        $jumlah = (int)($_POST['jumlah'] ?? 0);
+        $periode = $conn->real_escape_string(trim($_POST['periode'] ?? ''));
+        $tanggal_bayar = $conn->real_escape_string(trim($_POST['tanggal_bayar'] ?? ''));
+        $keterangan = $conn->real_escape_string(trim($_POST['keterangan'] ?? ''));
+        
+        if ($penyewa_id <= 0 || $jumlah <= 0 || empty($periode) || empty($tanggal_bayar)) {
+            alert_redirect('Mohon lengkapi data pembayaran dengan benar!', 'pembayaran.php?action=tambah');
+        }
         
         // Cek apakah sudah bayar untuk periode ini
         $cek = $conn->query("SELECT id FROM pembayaran WHERE penyewa_id=$penyewa_id AND periode='$periode'")->num_rows;
         if ($cek > 0) {
-            alert_redirect('Penyewa sudah membayar untuk periode ini!', 'pembayaran.php');
+            alert_redirect('Penyewa tersebut sudah membayar untuk periode ' . $periode . '!', 'pembayaran.php');
         }
         
         $conn->query("INSERT INTO pembayaran (penyewa_id, jumlah, periode, tanggal_bayar, keterangan) 
@@ -33,9 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
     
     if ($act == 'hapus') {
-        $bid = (int)$_POST['id'];
-        $conn->query("DELETE FROM pembayaran WHERE id=$bid");
-        alert_redirect('Data pembayaran berhasil dihapus!', 'pembayaran.php');
+        $bid = (int)($_POST['id'] ?? 0);
+        if ($bid > 0) {
+            $conn->query("DELETE FROM pembayaran WHERE id=$bid");
+            alert_redirect('Data pembayaran berhasil dihapus!', 'pembayaran.php');
+        }
     }
 }
 
@@ -59,6 +64,8 @@ $penyewa_arr = [];
 while ($p = $penyewa_aktif->fetch_assoc()) {
     $penyewa_arr[] = $p;
 }
+
+include 'includes/header.php';
 ?>
 
 <div class="container">
@@ -81,19 +88,24 @@ while ($p = $penyewa_aktif->fetch_assoc()) {
                     </option>
                 <?php endforeach; ?>
             </select>
-            <input type="month" name="bulan" value="<?= $filter_bulan ?>">
+            <input type="month" name="bulan" value="<?= htmlspecialchars($filter_bulan) ?>">
             <select name="status">
                 <option value="">Semua Status</option>
                 <option value="lunas" <?= $filter_status == 'lunas' ? 'selected' : '' ?>>Sudah Bayar</option>
                 <option value="belum" <?= $filter_status == 'belum' ? 'selected' : '' ?>>Belum Bayar</option>
             </select>
             <button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
+            <?php if ($filter_lokasi || $filter_bulan != date('Y-m') || $filter_status): ?>
+                <a href="pembayaran.php" class="btn btn-secondary btn-sm">Reset</a>
+            <?php endif; ?>
         </form>
     </div>
 
     <!-- Tabel status pembayaran per lokasi -->
-    <?php foreach ($lokasi_arr as $lok): 
-        if ($filter_lokasi && $filter_lokasi != $lok['id']) continue;
+    <?php 
+    $total_lok = count($lokasi_arr);
+    foreach ($lokasi_arr as $idx => $lok): 
+        if ($filter_lokasi > 0 && $filter_lokasi != $lok['id']) continue;
     ?>
     <div class="lokasi-section">
         <div class="lokasi-header">
@@ -122,14 +134,14 @@ while ($p = $penyewa_aktif->fetch_assoc()) {
                 ORDER BY k.nomor_kamar
             ");
             ?>
-            <?php if ($bayar_list->num_rows > 0): ?>
+            <?php if ($bayar_list && $bayar_list->num_rows > 0): ?>
             <div class="table-responsive">
                 <table>
                     <thead>
                         <tr>
                             <th>Kamar</th>
                             <th>Penyewa</th>
-                            <th>Harga</th>
+                            <th>Harga Sewa</th>
                             <th>Jatuh Tempo</th>
                             <th>Status</th>
                             <th>Tgl Bayar</th>
@@ -140,8 +152,8 @@ while ($p = $penyewa_aktif->fetch_assoc()) {
                     <tbody>
                         <?php while ($row = $bayar_list->fetch_assoc()): 
                             $is_lunas = $row['sudah_bayar'] > 0;
-                            $tgl_jt = $row['tanggal_jatuh_tempo'];
-                            $hari_ini = date('j');
+                            $tgl_jt = (int)$row['tanggal_jatuh_tempo'];
+                            $hari_ini = (int)date('j');
                         ?>
                         <tr class="<?= $is_lunas ? 'sudah-bayar' : 'belum-bayar' ?>">
                             <td><strong><?= htmlspecialchars($row['nomor_kamar']) ?></strong></td>
@@ -161,7 +173,7 @@ while ($p = $penyewa_aktif->fetch_assoc()) {
                             <td><?= $row['jumlah_bayar'] ? rupiah($row['jumlah_bayar']) : '-' ?></td>
                             <td class="actions">
                                 <?php if (!$is_lunas): ?>
-                                    <a href="pembayaran.php?action=tambah&penyewa_id=<?= $row['id'] ?>" class="btn btn-sm btn-success">Bayar</a>
+                                    <a href="pembayaran.php?action=tambah&penyewa_id=<?= $row['id'] ?>&periode=<?= urlencode($filter_bulan) ?>" class="btn btn-sm btn-success">Catat Bayar</a>
                                 <?php else: ?>
                                     <form method="POST" style="display:inline" onsubmit="return confirm('Yakin hapus data pembayaran ini?')">
                                         <input type="hidden" name="action" value="hapus">
@@ -177,12 +189,14 @@ while ($p = $penyewa_aktif->fetch_assoc()) {
             </div>
             <?php else: ?>
             <div class="empty-state">
-                <p>Tidak ada data untuk filter ini</p>
+                <p>Tidak ada data penyewa / pembayaran untuk filter ini</p>
             </div>
             <?php endif; ?>
         </div>
     </div>
-    <hr class="lokasi-divider">
+    <?php if ($idx < $total_lok - 1): ?>
+        <hr class="lokasi-divider">
+    <?php endif; ?>
     <?php endforeach; ?>
 
     <!-- Riwayat Pembayaran -->
@@ -199,7 +213,7 @@ while ($p = $penyewa_aktif->fetch_assoc()) {
             LIMIT 20
         ");
         ?>
-        <?php if ($riwayat->num_rows > 0): ?>
+        <?php if ($riwayat && $riwayat->num_rows > 0): ?>
         <div class="table-responsive">
             <table>
                 <thead>
@@ -218,11 +232,11 @@ while ($p = $penyewa_aktif->fetch_assoc()) {
                     <tr>
                         <td><?= date('d/m/Y', strtotime($rw['tanggal_bayar'])) ?></td>
                         <td><?= htmlspecialchars($rw['nama']) ?></td>
-                        <td><?= htmlspecialchars($rw['nomor_kamar']) ?></td>
-                        <td><?= htmlspecialchars($rw['lokasi_nama']) ?></td>
+                        <td><?= htmlspecialchars($rw['nomor_kamar'] ?: '-') ?></td>
+                        <td><?= htmlspecialchars($rw['lokasi_nama'] ?: '-') ?></td>
                         <td><?= date('F Y', strtotime($rw['periode'] . '-01')) ?></td>
                         <td><?= rupiah($rw['jumlah']) ?></td>
-                        <td><?= htmlspecialchars($rw['keterangan']) ?: '-' ?></td>
+                        <td><?= htmlspecialchars($rw['keterangan'] ?: '-') ?></td>
                     </tr>
                     <?php endwhile; ?>
                 </tbody>
@@ -236,28 +250,29 @@ while ($p = $penyewa_aktif->fetch_assoc()) {
     </div>
 
     <?php elseif ($action == 'tambah'): 
-        $pre_penyewa = $_GET['penyewa_id'] ?? '';
+        $pre_penyewa = (int)($_GET['penyewa_id'] ?? 0);
+        $pre_periode = !empty($_GET['periode']) ? $_GET['periode'] : date('Y-m');
     ?>
     <!-- FORM CATAT PEMBAYARAN -->
     <div class="form-card">
         <h2>Catat Pembayaran Kos</h2>
         
         <?php if (count($penyewa_arr) == 0): ?>
-        <div class="alert alert-warning">Belum ada penyewa aktif. Tambahkan penyewa terlebih dahulu.</div>
+        <div class="alert alert-warning">Belum ada penyewa aktif. Tambahkan penyewa terlebih dahulu sebelum mencatat pembayaran.</div>
         <a href="penyewa.php" class="btn btn-secondary">Ke Halaman Penyewa</a>
         <?php else: ?>
         <form method="POST">
             <input type="hidden" name="action" value="tambah">
             
             <div class="form-group">
-                <label>Penyewa</label>
+                <label>Penyewa <span style="color:#e74c3c">*</span></label>
                 <select name="penyewa_id" class="form-control" required id="select-penyewa">
                     <option value="">-- Pilih Penyewa --</option>
                     <?php foreach ($penyewa_arr as $py): ?>
                         <option value="<?= $py['id'] ?>" 
-                                data-harga="<?= $py['harga'] ?>"
+                                data-harga="<?= (int)$py['harga'] ?>"
                                 <?= $pre_penyewa == $py['id'] ? 'selected' : '' ?>>
-                            [<?= htmlspecialchars($py['lokasi_nama']) ?>] <?= htmlspecialchars($py['nomor_kamar']) ?> - <?= htmlspecialchars($py['nama']) ?> (<?= rupiah($py['harga']) ?>)
+                            [<?= htmlspecialchars($py['lokasi_nama']) ?>] Kamar <?= htmlspecialchars($py['nomor_kamar']) ?> - <?= htmlspecialchars($py['nama']) ?> (<?= rupiah($py['harga']) ?>/bln)
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -265,23 +280,23 @@ while ($p = $penyewa_aktif->fetch_assoc()) {
             
             <div class="form-row">
                 <div class="form-group">
-                    <label>Periode Pembayaran</label>
-                    <input type="month" name="periode" class="form-control" required value="<?= date('Y-m') ?>">
+                    <label>Periode Pembayaran <span style="color:#e74c3c">*</span></label>
+                    <input type="month" name="periode" class="form-control" required value="<?= htmlspecialchars($pre_periode) ?>">
                 </div>
                 <div class="form-group">
-                    <label>Tanggal Bayar</label>
+                    <label>Tanggal Bayar <span style="color:#e74c3c">*</span></label>
                     <input type="date" name="tanggal_bayar" class="form-control" required value="<?= date('Y-m-d') ?>">
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Jumlah Bayar (Rp)</label>
-                <input type="number" name="jumlah" id="input-jumlah" class="form-control" required placeholder="Jumlah pembayaran">
+                <label>Jumlah Bayar (Rp) <span style="color:#e74c3c">*</span></label>
+                <input type="number" name="jumlah" id="input-jumlah" class="form-control" required placeholder="Jumlah pembayaran" min="0">
             </div>
             
             <div class="form-group">
                 <label>Keterangan (opsional)</label>
-                <textarea name="keterangan" class="form-control" placeholder="Catatan tambahan, misal: transfer BCA, tunai, dll"></textarea>
+                <textarea name="keterangan" class="form-control" placeholder="Catatan tambahan, misal: Transfer BCA / Tunai / Lunas"></textarea>
             </div>
             
             <div style="display:flex; gap:0.5rem; margin-top:1.5rem">
@@ -292,18 +307,22 @@ while ($p = $penyewa_aktif->fetch_assoc()) {
         
         <script>
             // Auto-fill jumlah dari harga kamar
-            document.getElementById('select-penyewa').addEventListener('change', function() {
-                const selected = this.options[this.selectedIndex];
-                const harga = selected.getAttribute('data-harga');
-                if (harga) {
-                    document.getElementById('input-jumlah').value = harga;
+            const selectPenyewa = document.getElementById('select-penyewa');
+            const inputJumlah = document.getElementById('input-jumlah');
+
+            function updateHarga() {
+                const selected = selectPenyewa.options[selectPenyewa.selectedIndex];
+                if (selected && selected.getAttribute('data-harga')) {
+                    inputJumlah.value = selected.getAttribute('data-harga');
                 }
-            });
+            }
+
+            selectPenyewa.addEventListener('change', updateHarga);
+
             // Trigger on load if pre-selected
-            window.addEventListener('load', function() {
-                const sel = document.getElementById('select-penyewa');
-                if (sel.value) sel.dispatchEvent(new Event('change'));
-            });
+            if (selectPenyewa.value) {
+                updateHarga();
+            }
         </script>
         <?php endif; ?>
     </div>

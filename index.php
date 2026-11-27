@@ -3,24 +3,42 @@ require_once 'config.php';
 include 'includes/header.php';
 
 // Hitung statistik
-$total_kamar = $conn->query("SELECT COUNT(*) as c FROM kamar")->fetch_assoc()['c'];
-$kamar_terisi = $conn->query("SELECT COUNT(*) as c FROM kamar WHERE status='terisi'")->fetch_assoc()['c'];
-$kamar_tersedia = $total_kamar - $kamar_terisi;
-$total_penyewa = $conn->query("SELECT COUNT(*) as c FROM penyewa WHERE status_aktif=1")->fetch_assoc()['c'];
+$total_kamar = (int)($conn->query("SELECT COUNT(*) as c FROM kamar")->fetch_assoc()['c'] ?? 0);
+$kamar_terisi = (int)($conn->query("SELECT COUNT(*) as c FROM kamar WHERE status='terisi'")->fetch_assoc()['c'] ?? 0);
+$kamar_tersedia = max(0, $total_kamar - $kamar_terisi);
+$total_penyewa = (int)($conn->query("SELECT COUNT(*) as c FROM penyewa WHERE status_aktif=1")->fetch_assoc()['c'] ?? 0);
 
 // Bulan ini
 $bulan_ini = date('Y-m');
-$sudah_bayar = $conn->query("SELECT COUNT(DISTINCT penyewa_id) as c FROM pembayaran WHERE periode='$bulan_ini'")->fetch_assoc()['c'];
-$belum_bayar = $total_penyewa - $sudah_bayar;
+$sudah_bayar = (int)($conn->query("
+    SELECT COUNT(DISTINCT pb.penyewa_id) as c 
+    FROM pembayaran pb 
+    JOIN penyewa p ON p.id = pb.penyewa_id 
+    WHERE pb.periode='$bulan_ini' AND p.status_aktif=1
+")->fetch_assoc()['c'] ?? 0);
+$belum_bayar = max(0, $total_penyewa - $sudah_bayar);
+
+// Nama bulan dalam Bahasa Indonesia
+$nama_bulan = [
+    '01' => 'Januari', '02' => 'Februari', '03' => 'Maret',
+    '04' => 'April', '05' => 'Mei', '06' => 'Juni',
+    '07' => 'Juli', '08' => 'Agustus', '09' => 'September',
+    '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+];
+$periode_teks = ($nama_bulan[date('m')] ?? date('F')) . ' ' . date('Y');
 
 // Ambil data lokasi
 $lokasi_list = $conn->query("SELECT * FROM lokasi ORDER BY id");
+$lokasi_arr = [];
+while ($lok = $lokasi_list->fetch_assoc()) {
+    $lokasi_arr[] = $lok;
+}
 ?>
 
 <div class="container">
     <div class="page-header">
         <h1>&#127968; Dashboard</h1>
-        <span style="color:#7f8c8d">Periode: <?= strftime('%B %Y', strtotime(date('Y-m-01'))) ?: date('F Y') ?></span>
+        <span style="color:#7f8c8d; font-weight:500">Periode: <?= $periode_teks ?></span>
     </div>
 
     <!-- Statistik -->
@@ -44,7 +62,10 @@ $lokasi_list = $conn->query("SELECT * FROM lokasi ORDER BY id");
     </div>
 
     <!-- Peta Kamar per Lokasi -->
-    <?php while ($lok = $lokasi_list->fetch_assoc()): ?>
+    <?php 
+    $total_lok = count($lokasi_arr);
+    foreach ($lokasi_arr as $idx => $lok): 
+    ?>
     <div class="lokasi-section">
         <div class="lokasi-header">
             <span>&#128205; <?= htmlspecialchars($lok['nama']) ?></span>
@@ -73,7 +94,7 @@ $lokasi_list = $conn->query("SELECT * FROM lokasi ORDER BY id");
                         <?php endif; ?>
                     </div>
                     <?php if ($km['penyewa_nama']): ?>
-                        <div class="room-tenant"><?= htmlspecialchars($km['penyewa_nama']) ?></div>
+                        <div class="room-tenant">&#128100; <?= htmlspecialchars($km['penyewa_nama']) ?></div>
                     <?php endif; ?>
                 </div>
                 <?php endwhile; ?>
@@ -81,14 +102,14 @@ $lokasi_list = $conn->query("SELECT * FROM lokasi ORDER BY id");
         </div>
     </div>
 
-    <?php if ($lokasi_list->num_rows > 1): ?>
+    <?php if ($idx < $total_lok - 1): ?>
         <hr class="lokasi-divider">
     <?php endif; ?>
-    <?php endwhile; ?>
+    <?php endforeach; ?>
 
     <!-- Daftar pengingat pembayaran -->
     <div class="card">
-        <h2>&#128276; Pengingat Pembayaran Bulan Ini</h2>
+        <h2>&#128276; Pengingat Pembayaran Bulan Ini (<?= $periode_teks ?>)</h2>
         <?php
         $pengingat = $conn->query("
             SELECT p.*, k.nomor_kamar, k.harga, l.nama as lokasi_nama,
@@ -100,7 +121,7 @@ $lokasi_list = $conn->query("SELECT * FROM lokasi ORDER BY id");
             ORDER BY p.tanggal_jatuh_tempo ASC
         ");
         ?>
-        <?php if ($pengingat->num_rows > 0): ?>
+        <?php if ($pengingat && $pengingat->num_rows > 0): ?>
         <div class="table-responsive">
             <table>
                 <thead>
@@ -111,16 +132,17 @@ $lokasi_list = $conn->query("SELECT * FROM lokasi ORDER BY id");
                         <th>Jatuh Tempo</th>
                         <th>Harga</th>
                         <th>Status</th>
+                        <th>Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php while ($row = $pengingat->fetch_assoc()): 
-                        $tgl_jt = $row['tanggal_jatuh_tempo'];
-                        $hari_ini = date('j');
+                        $tgl_jt = (int)$row['tanggal_jatuh_tempo'];
+                        $hari_ini = (int)date('j');
                         $is_bayar = $row['sudah_bayar'] > 0;
                     ?>
                     <tr class="<?= $is_bayar ? 'sudah-bayar' : 'belum-bayar' ?>">
-                        <td><?= htmlspecialchars($row['nama']) ?></td>
+                        <td><strong><?= htmlspecialchars($row['nama']) ?></strong></td>
                         <td><?= htmlspecialchars($row['nomor_kamar']) ?></td>
                         <td><?= htmlspecialchars($row['lokasi_nama']) ?></td>
                         <td>Tanggal <?= $tgl_jt ?> setiap bulan</td>
@@ -129,9 +151,16 @@ $lokasi_list = $conn->query("SELECT * FROM lokasi ORDER BY id");
                             <?php if ($is_bayar): ?>
                                 <span class="badge badge-green">Sudah Bayar</span>
                             <?php elseif ($hari_ini >= $tgl_jt): ?>
-                                <span class="badge badge-red">Belum Bayar (Lewat Jatuh Tempo)</span>
+                                <span class="badge badge-red">Lewat Jatuh Tempo</span>
                             <?php else: ?>
-                                <span class="badge badge-orange">Belum Bayar</span>
+                                <span class="badge badge-orange">Menunggu Bayar</span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <?php if (!$is_bayar): ?>
+                                <a href="pembayaran.php?action=tambah&penyewa_id=<?= $row['id'] ?>&periode=<?= $bulan_ini ?>" class="btn btn-sm btn-success">Catat Bayar</a>
+                            <?php else: ?>
+                                <span style="color:#27ae60; font-size:0.85rem">&#10004; Lunas</span>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -142,7 +171,7 @@ $lokasi_list = $conn->query("SELECT * FROM lokasi ORDER BY id");
         <?php else: ?>
         <div class="empty-state">
             <div class="icon">&#128100;</div>
-            <p>Belum ada penyewa terdaftar</p>
+            <p>Belum ada penyewa aktif terdaftar</p>
         </div>
         <?php endif; ?>
     </div>
