@@ -63,9 +63,9 @@ include 'includes/header.php';
 
 <div class="container">
     <?php if ($action == 'list'): ?>
-    <!-- LIST KAMAR -->
+    <!-- LIST KAMAR: Grid kartu -->
     <div class="page-header">
-        <h1>&#128682; Manajemen Kamar</h1>
+        <h1>&#128682; Katalog Kamar</h1>
         <a href="kamar.php?action=tambah" class="btn btn-primary">+ Tambah Kamar</a>
     </div>
 
@@ -89,44 +89,23 @@ include 'includes/header.php';
             ");
             ?>
             <?php if ($kamar_list && $kamar_list->num_rows > 0): ?>
-            <div class="table-responsive">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>No. Kamar</th>
-                            <th>Harga/Bulan</th>
-                            <th>Fasilitas</th>
-                            <th>Status</th>
-                            <th>Penyewa</th>
-                            <th>Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php while ($km = $kamar_list->fetch_assoc()): ?>
-                        <tr>
-                            <td><strong><?= htmlspecialchars($km['nomor_kamar']) ?></strong></td>
-                            <td><?= rupiah($km['harga']) ?></td>
-                            <td><?= htmlspecialchars($km['fasilitas'] ?: '-') ?></td>
-                            <td>
-                                <?php if ($km['status'] == 'tersedia'): ?>
-                                    <span class="badge badge-green">Tersedia</span>
-                                <?php else: ?>
-                                    <span class="badge badge-red">Terisi</span>
-                                <?php endif; ?>
-                            </td>
-                            <td><?= $km['penyewa_nama'] ? htmlspecialchars($km['penyewa_nama']) : '-' ?></td>
-                            <td class="actions">
-                                <a href="kamar.php?action=edit&id=<?= $km['id'] ?>" class="btn btn-sm btn-warning">Edit</a>
-                                <form method="POST" style="display:inline" onsubmit="return confirm('Yakin hapus kamar ini?')">
-                                    <input type="hidden" name="action" value="hapus">
-                                    <input type="hidden" name="id" value="<?= $km['id'] ?>">
-                                    <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                                </form>
-                            </td>
-                        </tr>
-                        <?php endwhile; ?>
-                    </tbody>
-                </table>
+            <div class="room-grid">
+                <?php while ($km = $kamar_list->fetch_assoc()): ?>
+                <a href="kamar.php?action=detail&id=<?= $km['id'] ?>" class="room-card <?= $km['status'] ?>">
+                    <div class="room-number"><?= htmlspecialchars($km['nomor_kamar']) ?></div>
+                    <div class="room-price"><?= rupiah($km['harga']) ?></div>
+                    <div class="room-status">
+                        <?php if ($km['status'] == 'tersedia'): ?>
+                            <span class="badge badge-green">Tersedia</span>
+                        <?php else: ?>
+                            <span class="badge badge-red">Terisi</span>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ($km['penyewa_nama']): ?>
+                        <div class="room-tenant">&#128100; <?= htmlspecialchars($km['penyewa_nama']) ?></div>
+                    <?php endif; ?>
+                </a>
+                <?php endwhile; ?>
             </div>
             <?php else: ?>
             <div class="empty-state">
@@ -141,6 +120,76 @@ include 'includes/header.php';
     <?php endif; ?>
     <?php endforeach; ?>
 
+    <?php elseif ($action == 'detail'):
+        // DETAIL KAMAR
+        $data = $conn->query("
+            SELECT k.*, l.nama as lokasi_nama, l.alamat as lokasi_alamat,
+                   p.nama as penyewa_nama, p.no_hp as penyewa_hp, p.tanggal_masuk as penyewa_masuk
+            FROM kamar k 
+            JOIN lokasi l ON l.id = k.lokasi_id
+            LEFT JOIN penyewa p ON p.kamar_id = k.id AND p.status_aktif = 1
+            WHERE k.id=$id
+        ")->fetch_assoc();
+        if (!$data) { alert_redirect('Kamar tidak ditemukan!', 'kamar.php'); }
+    ?>
+    <div class="page-header">
+        <h1>&#128682; Detail Kamar</h1>
+        <a href="kamar.php" class="btn btn-secondary">&#8592; Kembali</a>
+    </div>
+
+    <div class="detail-card">
+        <div class="detail-header">
+            <h2>Kamar <?= htmlspecialchars($data['nomor_kamar']) ?></h2>
+            <div class="detail-price"><?= rupiah($data['harga']) ?> / bulan</div>
+        </div>
+        <div class="detail-body">
+            <div class="detail-row">
+                <span class="detail-label">Lokasi</span>
+                <span class="detail-value"><?= htmlspecialchars($data['lokasi_nama']) ?></span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Alamat</span>
+                <span class="detail-value"><?= htmlspecialchars($data['lokasi_alamat']) ?></span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Fasilitas</span>
+                <span class="detail-value"><?= htmlspecialchars($data['fasilitas'] ?: '-') ?></span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Status</span>
+                <span class="detail-value">
+                    <?php if ($data['status'] == 'tersedia'): ?>
+                        <span class="badge badge-green">Tersedia</span>
+                    <?php else: ?>
+                        <span class="badge badge-red">Terisi</span>
+                    <?php endif; ?>
+                </span>
+            </div>
+            <?php if ($data['penyewa_nama']): ?>
+            <div class="detail-row">
+                <span class="detail-label">Penyewa</span>
+                <span class="detail-value"><?= htmlspecialchars($data['penyewa_nama']) ?></span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">No. HP Penyewa</span>
+                <span class="detail-value"><?= htmlspecialchars($data['penyewa_hp'] ?: '-') ?></span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Tanggal Masuk</span>
+                <span class="detail-value"><?= $data['penyewa_masuk'] ? date('d/m/Y', strtotime($data['penyewa_masuk'])) : '-' ?></span>
+            </div>
+            <?php endif; ?>
+        </div>
+        <div class="detail-actions">
+            <a href="kamar.php?action=edit&id=<?= $data['id'] ?>" class="btn btn-warning">&#9998; Edit</a>
+            <form method="POST" style="display:inline" onsubmit="return confirm('Yakin hapus kamar ini?')">
+                <input type="hidden" name="action" value="hapus">
+                <input type="hidden" name="id" value="<?= $data['id'] ?>">
+                <button type="submit" class="btn btn-danger">&#128465; Hapus</button>
+            </form>
+        </div>
+    </div>
+
     <?php elseif ($action == 'tambah'): ?>
     <!-- FORM TAMBAH -->
     <div class="form-card">
@@ -149,7 +198,7 @@ include 'includes/header.php';
             <input type="hidden" name="action" value="tambah">
             
             <div class="form-group">
-                <label>Lokasi Kos <span style="color:#e74c3c">*</span></label>
+                <label>Lokasi Kos <span style="color:var(--clr-accent)">*</span></label>
                 <select name="lokasi_id" class="form-control" required>
                     <option value="">-- Pilih Lokasi --</option>
                     <?php foreach ($lokasi_arr as $l): ?>
@@ -160,11 +209,11 @@ include 'includes/header.php';
             
             <div class="form-row">
                 <div class="form-group">
-                    <label>Nomor Kamar <span style="color:#e74c3c">*</span></label>
+                    <label>Nomor Kamar <span style="color:var(--clr-accent)">*</span></label>
                     <input type="text" name="nomor_kamar" class="form-control" required placeholder="Contoh: A1">
                 </div>
                 <div class="form-group">
-                    <label>Harga per Bulan (Rp) <span style="color:#e74c3c">*</span></label>
+                    <label>Harga per Bulan (Rp) <span style="color:var(--clr-accent)">*</span></label>
                     <input type="number" name="harga" class="form-control" required placeholder="Contoh: 800000" min="0">
                 </div>
             </div>
@@ -193,7 +242,7 @@ include 'includes/header.php';
             <input type="hidden" name="id" value="<?= $data['id'] ?>">
             
             <div class="form-group">
-                <label>Lokasi Kos <span style="color:#e74c3c">*</span></label>
+                <label>Lokasi Kos <span style="color:var(--clr-accent)">*</span></label>
                 <select name="lokasi_id" class="form-control" required>
                     <?php foreach ($lokasi_arr as $l): ?>
                         <option value="<?= $l['id'] ?>" <?= $l['id'] == $data['lokasi_id'] ? 'selected' : '' ?>>
@@ -205,11 +254,11 @@ include 'includes/header.php';
             
             <div class="form-row">
                 <div class="form-group">
-                    <label>Nomor Kamar <span style="color:#e74c3c">*</span></label>
+                    <label>Nomor Kamar <span style="color:var(--clr-accent)">*</span></label>
                     <input type="text" name="nomor_kamar" class="form-control" required value="<?= htmlspecialchars($data['nomor_kamar']) ?>">
                 </div>
                 <div class="form-group">
-                    <label>Harga per Bulan (Rp) <span style="color:#e74c3c">*</span></label>
+                    <label>Harga per Bulan (Rp) <span style="color:var(--clr-accent)">*</span></label>
                     <input type="number" name="harga" class="form-control" required value="<?= (int)$data['harga'] ?>" min="0">
                 </div>
             </div>

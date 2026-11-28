@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS penyewa (
     id INT AUTO_INCREMENT PRIMARY KEY,
     kamar_id INT DEFAULT NULL,
     nama VARCHAR(100) NOT NULL,
-    no_ktp VARCHAR(20),
+    foto_ktp VARCHAR(255) DEFAULT NULL,
     no_hp VARCHAR(20),
     alamat_asal TEXT,
     tanggal_masuk DATE,
@@ -59,18 +59,22 @@ INSERT INTO lokasi (nama, alamat) VALUES
 ('Kos Lokasi A', 'Alamat Lokasi A - silakan edit'),
 ('Kos Lokasi B', 'Alamat Lokasi B - silakan edit');
 
--- Contoh kamar untuk Lokasi A (id=1)
+-- Contoh kamar untuk Lokasi A (id=1): 8 kamar
 INSERT INTO kamar (lokasi_id, nomor_kamar, harga, fasilitas, status) VALUES
 (1, 'A1', 800000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam', 'tersedia'),
 (1, 'A2', 850000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam, AC', 'tersedia'),
 (1, 'A3', 800000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam', 'tersedia'),
 (1, 'A4', 900000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam, AC, WiFi', 'tersedia'),
-(1, 'A5', 800000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam', 'tersedia');
+(1, 'A5', 800000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam', 'tersedia'),
+(1, 'A6', 800000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam', 'tersedia'),
+(1, 'A7', 850000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam, AC', 'tersedia'),
+(1, 'A8', 900000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam, AC, WiFi', 'tersedia');
 
--- Contoh kamar untuk Lokasi B (id=2)
+-- Contoh kamar untuk Lokasi B (id=2): 6 kamar
 INSERT INTO kamar (lokasi_id, nomor_kamar, harga, fasilitas, status) VALUES
 (2, 'B1', 750000, 'Kasur, Lemari, Kamar Mandi Luar', 'tersedia'),
 (2, 'B2', 750000, 'Kasur, Lemari, Kamar Mandi Luar', 'tersedia'),
 (2, 'B3', 800000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam', 'tersedia'),
 (2, 'B4', 850000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam, AC', 'tersedia'),
-(2, 'B5', 750000, 'Kasur, Lemari, Kamar Mandi Luar', 'tersedia');
+(2, 'B5', 750000, 'Kasur, Lemari, Kamar Mandi Luar', 'tersedia'),
+(2, 'B6', 800000, 'Kasur, Lemari, Meja, Kamar Mandi Dalam', 'tersedia');

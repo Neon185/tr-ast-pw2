@@ -38,74 +38,60 @@ while ($lok = $lokasi_list->fetch_assoc()) {
 <div class="container">
     <div class="page-header">
         <h1>&#127968; Dashboard</h1>
-        <span style="color:#7f8c8d; font-weight:500">Periode: <?= $periode_teks ?></span>
+        <span style="color:var(--clr-muted); font-weight:500">Periode: <?= $periode_teks ?></span>
     </div>
 
-    <!-- Statistik -->
+    <!-- Statistik: 2 kartu besar -->
     <div class="stats">
-        <div class="stat-card blue">
-            <div class="number"><?= $total_kamar ?></div>
-            <div class="label">Total Kamar</div>
+        <div class="stat-card kamar">
+            <div class="number"><?= $kamar_terisi ?> / <?= $total_kamar ?></div>
+            <div class="label">Total Kamar (Tersewa / Jumlah)</div>
         </div>
-        <div class="stat-card green">
-            <div class="number"><?= $kamar_tersedia ?></div>
-            <div class="label">Kamar Tersedia</div>
-        </div>
-        <div class="stat-card orange">
-            <div class="number"><?= $kamar_terisi ?></div>
-            <div class="label">Kamar Terisi</div>
-        </div>
-        <div class="stat-card red">
+        <div class="stat-card bayar">
             <div class="number"><?= $belum_bayar ?></div>
-            <div class="label">Belum Bayar (Bulan Ini)</div>
+            <div class="label">Belum Bayar (<?= $periode_teks ?>)</div>
         </div>
     </div>
 
-    <!-- Peta Kamar per Lokasi -->
-    <?php 
-    $total_lok = count($lokasi_arr);
-    foreach ($lokasi_arr as $idx => $lok): 
-    ?>
-    <div class="lokasi-section">
-        <div class="lokasi-header">
-            <span>&#128205; <?= htmlspecialchars($lok['nama']) ?></span>
-            <span class="alamat"><?= htmlspecialchars($lok['alamat']) ?></span>
-        </div>
-        <div class="lokasi-body">
-            <div class="room-grid">
-                <?php
-                $kamar_list = $conn->query("
-                    SELECT k.*, p.nama as penyewa_nama 
-                    FROM kamar k 
-                    LEFT JOIN penyewa p ON p.kamar_id = k.id AND p.status_aktif = 1
-                    WHERE k.lokasi_id = {$lok['id']} 
-                    ORDER BY k.nomor_kamar
-                ");
-                while ($km = $kamar_list->fetch_assoc()):
-                ?>
-                <div class="room-card <?= $km['status'] ?>">
-                    <div class="room-number"><?= htmlspecialchars($km['nomor_kamar']) ?></div>
-                    <div class="room-price"><?= rupiah($km['harga']) ?></div>
-                    <div class="room-status">
-                        <?php if ($km['status'] == 'tersedia'): ?>
-                            <span class="badge badge-green">Tersedia</span>
-                        <?php else: ?>
-                            <span class="badge badge-red">Terisi</span>
+    <!-- Peta Kamar per Lokasi: 2 kolom berdampingan -->
+    <div class="dashboard-locations">
+        <?php foreach ($lokasi_arr as $lok): ?>
+        <div class="lokasi-section" style="margin-bottom:0">
+            <div class="lokasi-header">
+                <span>&#128205; <?= htmlspecialchars($lok['nama']) ?></span>
+            </div>
+            <div class="lokasi-body">
+                <div class="room-grid">
+                    <?php
+                    $kamar_list = $conn->query("
+                        SELECT k.*, p.nama as penyewa_nama 
+                        FROM kamar k 
+                        LEFT JOIN penyewa p ON p.kamar_id = k.id AND p.status_aktif = 1
+                        WHERE k.lokasi_id = {$lok['id']} 
+                        ORDER BY k.nomor_kamar
+                    ");
+                    while ($km = $kamar_list->fetch_assoc()):
+                    ?>
+                    <div class="room-card <?= $km['status'] ?>">
+                        <div class="room-number"><?= htmlspecialchars($km['nomor_kamar']) ?></div>
+                        <div class="room-price"><?= rupiah($km['harga']) ?></div>
+                        <div class="room-status">
+                            <?php if ($km['status'] == 'tersedia'): ?>
+                                <span class="badge badge-green">Tersedia</span>
+                            <?php else: ?>
+                                <span class="badge badge-red">Terisi</span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($km['penyewa_nama']): ?>
+                            <div class="room-tenant">&#128100; <?= htmlspecialchars($km['penyewa_nama']) ?></div>
                         <?php endif; ?>
                     </div>
-                    <?php if ($km['penyewa_nama']): ?>
-                        <div class="room-tenant">&#128100; <?= htmlspecialchars($km['penyewa_nama']) ?></div>
-                    <?php endif; ?>
+                    <?php endwhile; ?>
                 </div>
-                <?php endwhile; ?>
             </div>
         </div>
+        <?php endforeach; ?>
     </div>
-
-    <?php if ($idx < $total_lok - 1): ?>
-        <hr class="lokasi-divider">
-    <?php endif; ?>
-    <?php endforeach; ?>
 
     <!-- Daftar pengingat pembayaran -->
     <div class="card">

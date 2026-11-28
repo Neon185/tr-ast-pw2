@@ -72,7 +72,7 @@ include 'includes/header.php';
     <?php if ($action == 'list'): ?>
     <!-- LIST PEMBAYARAN -->
     <div class="page-header">
-        <h1>&#128176; Pencatatan Pembayaran</h1>
+        <h1>&#128176; Pembayaran</h1>
         <a href="pembayaran.php?action=tambah" class="btn btn-success">+ Catat Pembayaran</a>
     </div>
 
@@ -265,7 +265,7 @@ include 'includes/header.php';
             <input type="hidden" name="action" value="tambah">
             
             <div class="form-group">
-                <label>Penyewa <span style="color:#e74c3c">*</span></label>
+                <label>Penyewa <span style="color:var(--clr-accent)">*</span></label>
                 <select name="penyewa_id" class="form-control" required id="select-penyewa">
                     <option value="">-- Pilih Penyewa --</option>
                     <?php foreach ($penyewa_arr as $py): ?>
@@ -280,17 +280,17 @@ include 'includes/header.php';
             
             <div class="form-row">
                 <div class="form-group">
-                    <label>Periode Pembayaran <span style="color:#e74c3c">*</span></label>
+                    <label>Periode Pembayaran <span style="color:var(--clr-accent)">*</span></label>
                     <input type="month" name="periode" class="form-control" required value="<?= htmlspecialchars($pre_periode) ?>">
                 </div>
                 <div class="form-group">
-                    <label>Tanggal Bayar <span style="color:#e74c3c">*</span></label>
+                    <label>Tanggal Bayar <span style="color:var(--clr-accent)">*</span></label>
                     <input type="date" name="tanggal_bayar" class="form-control" required value="<?= date('Y-m-d') ?>">
                 </div>
             </div>
             
             <div class="form-group">
-                <label>Jumlah Bayar (Rp) <span style="color:#e74c3c">*</span></label>
+                <label>Jumlah Bayar (Rp) <span style="color:var(--clr-accent)">*</span></label>
                 <input type="number" name="jumlah" id="input-jumlah" class="form-control" required placeholder="Jumlah pembayaran" min="0">
             </div>
             

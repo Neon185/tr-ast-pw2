@@ -10,3 +10,7 @@ $RECYCLE.BIN/
 .idea/
 *.sublime-project
 *.sublime-workspace
+
+# Uploaded KTP images
+uploads/ktp/*
+!uploads/ktp/.gitkeep
