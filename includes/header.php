@@ -15,7 +15,9 @@ $current_page = basename($_SERVER['PHP_SELF'], '.php');
     <!-- Sidebar -->
     <aside class="sidebar">
         <div class="sidebar-logo">
-            <div class="logo-circle">K</div>
+            <div class="logo-circle">
+                <img src="img/logokos.jpg" alt="Logo Kost Putra Rafael & Gabriel">
+            </div>
         </div>
         <nav class="sidebar-nav">
             <a href="index.php" class="<?= $current_page == 'index' ? 'active' : '' ?>">

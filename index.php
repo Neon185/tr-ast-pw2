@@ -19,13 +19,21 @@ $sudah_bayar = (int)($conn->query("
 $belum_bayar = max(0, $total_penyewa - $sudah_bayar);
 
 // Nama bulan dalam Bahasa Indonesia
-$nama_bulan = [
-    '01' => 'Januari', '02' => 'Februari', '03' => 'Maret',
-    '04' => 'April', '05' => 'Mei', '06' => 'Juni',
-    '07' => 'Juli', '08' => 'Agustus', '09' => 'September',
-    '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+$bln = [
+    1 => 'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember'
 ];
-$periode_teks = ($nama_bulan[date('m')] ?? date('F')) . ' ' . date('Y');
+$periode_teks = $bln[(int)date('m')] . ' ' . date('Y');
 
 // Ambil data lokasi
 $lokasi_list = $conn->query("SELECT * FROM lokasi ORDER BY id");
