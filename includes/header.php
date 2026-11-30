@@ -12,7 +12,6 @@ $current_page = basename($_SERVER['PHP_SELF'], '.php');
 <body>
 
 <div class="layout">
-    <!-- Sidebar -->
     <aside class="sidebar">
         <div class="sidebar-logo">
             <div class="logo-circle">
@@ -36,8 +35,11 @@ $current_page = basename($_SERVER['PHP_SELF'], '.php');
                 <span class="nav-icon">&#128176;</span>
                 <span class="nav-text">Pembayaran</span>
             </a>
+            <a href="logout.php" class="nav-logout" onclick="return confirm('Yakin ingin logout?')">
+                <span class="nav-icon">&#128274;</span>
+                <span class="nav-text">Logout</span>
+            </a>
         </nav>
     </aside>
 
-    <!-- Main Content -->
     <main class="main-content">

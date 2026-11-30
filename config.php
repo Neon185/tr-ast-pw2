@@ -1,5 +1,4 @@
 <?php
-// Konfigurasi Database
 $host = 'localhost';
 $user = 'root';
 $pass = '';
@@ -13,21 +12,26 @@ if ($conn->connect_error) {
 
 $conn->set_charset("utf8mb4");
 
-// Helper: format rupiah
 function rupiah($angka) {
     return 'Rp ' . number_format($angka, 0, ',', '.');
 }
 
-// Helper: redirect
 function redirect($url) {
     header("Location: $url");
     exit;
 }
 
-// Helper: alert dan redirect
 function alert_redirect($msg, $url) {
     $safe_msg = json_encode($msg);
     $safe_url = json_encode($url);
     echo "<script>alert($safe_msg); window.location=$safe_url;</script>";
+    exit;
+}
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+if (!defined('PUBLIC_PAGE') && empty($_SESSION['user_id'])) {
+    header('Location: login.php');
     exit;
 }
