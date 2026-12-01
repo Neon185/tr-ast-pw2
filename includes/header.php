@@ -15,7 +15,7 @@ $current_page = basename($_SERVER['PHP_SELF'], '.php');
     <aside class="sidebar">
         <div class="sidebar-logo">
             <div class="logo-circle">
-                <img src="img/logokos.jpg" alt="Logo Kost Putra Rafael & Gabriel">
+                <img src="assets/img/logokos.jpg" alt="Logo Kost Putra Rafael & Gabriel">
             </div>
         </div>
         <nav class="sidebar-nav">

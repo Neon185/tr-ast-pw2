@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <!-- Kiri: Logo -->
     <div class="login-left">
         <div class="login-logo">
-            <img src="img/logokos.jpg" alt="Logo Kost Putra Rafael &amp; Gabriel">
+            <img src="assets/img/logokos.jpg" alt="Logo Kost Putra Rafael &amp; Gabriel">
         </div>
         <h2>Kost Putra<br>Rafael &amp; Gabriel</h2>
         <p>Sistem Manajemen Kos-Kosan</p>
