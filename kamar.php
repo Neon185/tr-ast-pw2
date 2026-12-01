@@ -18,6 +18,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         if ($lokasi_id <= 0 || empty($nomor) || $harga <= 0) {
             alert_redirect('Mohon isi semua data kamar dengan benar!', 'kamar.php?action=tambah');
         }
+
+        $cek_dup = $conn->query("SELECT id FROM kamar WHERE lokasi_id=$lokasi_id AND nomor_kamar='$nomor' LIMIT 1")->num_rows;
+        if ($cek_dup > 0) {
+            alert_redirect("Nomor kamar $nomor sudah ada di lokasi ini!", 'kamar.php?action=tambah');
+        }
         
         $conn->query("INSERT INTO kamar (lokasi_id, nomor_kamar, harga, fasilitas) VALUES ($lokasi_id, '$nomor', $harga, '$fasilitas')");
         alert_redirect('Kamar berhasil ditambahkan!', 'kamar.php');
@@ -32,6 +37,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         
         if ($kid <= 0 || $lokasi_id <= 0 || empty($nomor) || $harga <= 0) {
             alert_redirect('Mohon isi semua data kamar dengan benar!', "kamar.php?action=edit&id=$kid");
+        }
+
+        $cek_dup = $conn->query("SELECT id FROM kamar WHERE lokasi_id=$lokasi_id AND nomor_kamar='$nomor' AND id!=$kid LIMIT 1")->num_rows;
+        if ($cek_dup > 0) {
+            alert_redirect("Nomor kamar $nomor sudah ada di lokasi ini!", "kamar.php?action=edit&id=$kid");
         }
         
         $conn->query("UPDATE kamar SET lokasi_id=$lokasi_id, nomor_kamar='$nomor', harga=$harga, fasilitas='$fasilitas' WHERE id=$kid");

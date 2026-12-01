@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $error = 'Username atau password salah.';
         } catch (Throwable $e) {
-            $error = 'Tabel users belum ada. Import file db/users.sql lewat phpMyAdmin terlebih dahulu.';
+            $error = 'Tabel users belum ada. Import file db/setup.sql lewat phpMyAdmin terlebih dahulu.';
         }
     }
 }
