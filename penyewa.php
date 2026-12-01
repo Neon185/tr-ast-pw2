@@ -141,15 +141,18 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $tanggal_masuk = $conn->real_escape_string($_POST['tanggal_masuk'] ?? date('Y-m-d'));
         $tanggal_jatuh_tempo = max(1, min(31, (int)($_POST['tanggal_jatuh_tempo'] ?? 1)));
         
-        if ($kamar_id <= 0 || empty($nama)) {
-            alert_redirect('Nama penyewa dan kamar wajib diisi!', 'penyewa.php?action=tambah');
+        if ($kamar_id <= 0 || empty($nama) || empty($no_hp)) {
+            alert_redirect('Nama penyewa, No. HP, dan kamar wajib diisi!', 'penyewa.php?action=tambah');
         }
 
         $upload = upload_foto_ktp($_FILES['foto_ktp'] ?? null);
         if (!$upload['ok']) {
             alert_redirect($upload['error'], 'penyewa.php?action=tambah');
         }
-        $foto_ktp_sql = $upload['filename'] ? "'" . $conn->real_escape_string($upload['filename']) . "'" : "NULL";
+        if (empty($upload['filename'])) {
+            alert_redirect('Foto KTP wajib diupload!', 'penyewa.php?action=tambah');
+        }
+        $foto_ktp_sql = "'" . $conn->real_escape_string($upload['filename']) . "'";
         
         $conn->query("INSERT INTO penyewa (kamar_id, nama, foto_ktp, no_hp, alamat_asal, tanggal_masuk, tanggal_jatuh_tempo) 
                        VALUES ($kamar_id, '$nama', $foto_ktp_sql, '$no_hp', '$alamat_asal', '$tanggal_masuk', $tanggal_jatuh_tempo)");
@@ -169,8 +172,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $tanggal_masuk = $conn->real_escape_string($_POST['tanggal_masuk'] ?? date('Y-m-d'));
         $tanggal_jatuh_tempo = max(1, min(31, (int)($_POST['tanggal_jatuh_tempo'] ?? 1)));
         
-        if ($pid <= 0 || $kamar_id_baru <= 0 || empty($nama)) {
-            alert_redirect('Data tidak valid!', 'penyewa.php');
+        if ($pid <= 0 || $kamar_id_baru <= 0 || empty($nama) || empty($no_hp)) {
+            alert_redirect('Nama penyewa, No. HP, dan kamar wajib diisi!', $pid > 0 ? "penyewa.php?action=edit&id=$pid" : 'penyewa.php');
         }
         
         // Ambil kamar lama dan foto KTP lama
@@ -181,7 +184,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         if (!$upload['ok']) {
             alert_redirect($upload['error'], "penyewa.php?action=edit&id=$pid");
         }
-        $foto_ktp_sql = $upload['filename'] ? "'" . $conn->real_escape_string($upload['filename']) . "'" : "NULL";
+        if (empty($upload['filename'])) {
+            alert_redirect('Foto KTP wajib diupload!', "penyewa.php?action=edit&id=$pid");
+        }
+        $foto_ktp_sql = "'" . $conn->real_escape_string($upload['filename']) . "'";
         
         $conn->query("UPDATE penyewa SET kamar_id=$kamar_id_baru, nama='$nama', foto_ktp=$foto_ktp_sql, no_hp='$no_hp', 
                        alamat_asal='$alamat_asal', tanggal_masuk='$tanggal_masuk', tanggal_jatuh_tempo=$tanggal_jatuh_tempo 
@@ -331,13 +337,13 @@ include 'includes/header.php';
             
             <div class="form-row">
                 <div class="form-group">
-                    <label>Foto KTP (Maks. 5 MB)</label>
-                    <input type="file" name="foto_ktp" class="form-control" accept="image/jpeg,image/png,image/webp">
+                    <label>Foto KTP (Maks. 5 MB) <span style="color:var(--clr-accent)">*</span></label>
+                    <input type="file" name="foto_ktp" class="form-control" required accept="image/jpeg,image/png,image/webp">
                     <small style="color:var(--clr-muted)">Format: JPG, JPEG, PNG, WEBP. Maksimal 5 MB (otomatis dikompres)</small>
                 </div>
                 <div class="form-group">
-                    <label>No. HP</label>
-                    <input type="text" name="no_hp" class="form-control" placeholder="Nomor HP aktif (cth: 08123...)">
+                    <label>No. HP <span style="color:var(--clr-accent)">*</span></label>
+                    <input type="tel" name="no_hp" class="form-control" required pattern="[0-9+\-\s]{8,20}" title="Masukkan nomor HP yang valid (8-20 karakter)" placeholder="Nomor HP aktif (cth: 08123...)">
                 </div>
             </div>
             
@@ -405,18 +411,18 @@ include 'includes/header.php';
             
             <div class="form-row">
                 <div class="form-group">
-                    <label>Foto KTP (Maks. 5 MB)</label>
+                    <label>Foto KTP (Maks. 5 MB)<?php if (empty($data['foto_ktp'])): ?> <span style="color:var(--clr-accent)">*</span><?php endif; ?></label>
                     <?php if (!empty($data['foto_ktp'])): ?>
                         <a href="uploads/ktp/<?= htmlspecialchars($data['foto_ktp']) ?>" target="_blank" title="Lihat Foto KTP saat ini">
                             <img src="uploads/ktp/<?= htmlspecialchars($data['foto_ktp']) ?>" alt="Foto KTP" class="ktp-preview">
                         </a>
                     <?php endif; ?>
-                    <input type="file" name="foto_ktp" class="form-control" accept="image/jpeg,image/png,image/webp">
-                    <small style="color:var(--clr-muted)">Kosongkan jika tidak ingin mengganti. Maksimal 5 MB (otomatis dikompres)</small>
+                    <input type="file" name="foto_ktp" class="form-control" <?= empty($data['foto_ktp']) ? 'required' : '' ?> accept="image/jpeg,image/png,image/webp">
+                    <small style="color:var(--clr-muted)"><?= empty($data['foto_ktp']) ? 'Wajib diisi. ' : 'Kosongkan jika tidak ingin mengganti. ' ?>Maksimal 5 MB (otomatis dikompres)</small>
                 </div>
                 <div class="form-group">
-                    <label>No. HP</label>
-                    <input type="text" name="no_hp" class="form-control" value="<?= htmlspecialchars($data['no_hp']) ?>">
+                    <label>No. HP <span style="color:var(--clr-accent)">*</span></label>
+                    <input type="tel" name="no_hp" class="form-control" required pattern="[0-9+\-\s]{8,20}" title="Masukkan nomor HP yang valid (8-20 karakter)" value="<?= htmlspecialchars($data['no_hp']) ?>">
                 </div>
             </div>
             

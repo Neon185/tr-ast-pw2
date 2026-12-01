@@ -23,6 +23,21 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         if ($penyewa_id <= 0 || $jumlah <= 0 || empty($periode) || empty($tanggal_bayar)) {
             alert_redirect('Mohon lengkapi data pembayaran dengan benar!', 'pembayaran.php?action=tambah');
         }
+
+        // Validasi nominal harus sesuai harga sewa kamar penyewa
+        $kamar_row = $conn->query("
+            SELECT k.harga 
+            FROM penyewa p 
+            JOIN kamar k ON k.id = p.kamar_id 
+            WHERE p.id = $penyewa_id AND p.status_aktif = 1
+        ")->fetch_assoc();
+        if (!$kamar_row) {
+            alert_redirect('Penyewa aktif atau data kamar tidak ditemukan!', 'pembayaran.php?action=tambah');
+        }
+        $harga_sewa = (int)$kamar_row['harga'];
+        if ($jumlah !== $harga_sewa) {
+            alert_redirect('Jumlah bayar harus sesuai harga sewa kamar (' . rupiah($harga_sewa) . ')!', "pembayaran.php?action=tambah&penyewa_id=$penyewa_id&periode=" . urlencode($periode));
+        }
         
         // Cek apakah sudah bayar untuk periode ini
         $cek = $conn->query("SELECT id FROM pembayaran WHERE penyewa_id=$penyewa_id AND periode='$periode'")->num_rows;
@@ -291,7 +306,8 @@ include 'includes/header.php';
             
             <div class="form-group">
                 <label>Jumlah Bayar (Rp) <span style="color:var(--clr-accent)">*</span></label>
-                <input type="number" name="jumlah" id="input-jumlah" class="form-control" required placeholder="Jumlah pembayaran" min="0">
+                <input type="number" name="jumlah" id="input-jumlah" class="form-control" required readonly placeholder="Pilih penyewa untuk menampilkan nominal" min="0">
+                <small style="color:var(--clr-muted)">Nominal otomatis mengikuti harga sewa kamar penyewa.</small>
             </div>
             
             <div class="form-group">
@@ -312,8 +328,15 @@ include 'includes/header.php';
 
             function updateHarga() {
                 const selected = selectPenyewa.options[selectPenyewa.selectedIndex];
-                if (selected && selected.getAttribute('data-harga')) {
-                    inputJumlah.value = selected.getAttribute('data-harga');
+                const harga = selected ? selected.getAttribute('data-harga') : '';
+                if (harga) {
+                    inputJumlah.value = harga;
+                    inputJumlah.min = harga;
+                    inputJumlah.max = harga;
+                } else {
+                    inputJumlah.value = '';
+                    inputJumlah.min = 0;
+                    inputJumlah.removeAttribute('max');
                 }
             }
 
