@@ -70,8 +70,8 @@ WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'admin');
 
 -- Data awal: 2 Lokasi Kos
 INSERT INTO lokasi (nama, alamat) VALUES
-('Kos Lokasi A', 'Alamat Lokasi A - silakan edit'),
-('Kos Lokasi B', 'Alamat Lokasi B - silakan edit');
+('Kos RAFAEL C4', 'perumahan citra montana'),
+('Kos GABRIEL A9', 'perumahan green town residence');
 
 -- Contoh kamar untuk Lokasi A (id=1): 8 kamar
 INSERT INTO kamar (lokasi_id, nomor_kamar, harga, fasilitas, status) VALUES
